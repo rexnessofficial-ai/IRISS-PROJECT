@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System File: IRISS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        /* TERMINAL THEME STYLING */
+        body {
+            background-color: #000000;
+            color: #33ff00; /* Classic Terminal Green */
+            margin: 0;
+            font-family: 'Press Start 2P', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            text-shadow: 0 0 5px rgba(51, 255, 0, 0.7);
+        }
+
+        /* CRT SCANLINE EFFECT */
+        body::after {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* SCENE MANAGEMENT */
+        .scene {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+            position: absolute;
+            top: 0; left: 0;
+            text-align: center;
+        }
+        .scene.active { display: flex; }
+
+        /* UI ELEMENTS */
+        h1 { font-size: 24px; line-height: 1.5; margin: 20px 0; }
+        p { font-size: 14px; line-height: 1.5; margin: 15px 0; }
+        .small-text { font-size: 10px; color: #ff3333; text-shadow: 0 0 5px rgba(255, 51, 51, 0.7); } /* Red for errors/alerts */
+        
+        button {
+            font-family: 'Press Start 2P', monospace;
+            background: transparent;
+            border: 2px solid #33ff00;
+            color: #33ff00;
+            padding: 15px 20px;
+            font-size: 14px;
+            cursor: pointer;
+            margin: 10px;
+            text-shadow: 0 0 5px rgba(51, 255, 0, 0.7);
+            box-shadow: 0 0 10px rgba(51, 255, 0, 0.3), inset 0 0 10px rgba(51, 255, 0, 0.3);
+            transition: all 0.2s;
+        }
+        button:hover { 
+            background: #33ff00; 
+            color: #000; 
+            box-shadow: 0 0 20px rgba(51, 255, 0, 0.8);
+        }
+        
+        input[type="text"] {
+            font-family: 'Press Start 2P', monospace;
+            width: 300px;
+            max-width: 80%;
+            background: #000;
+            border: 2px solid #33ff00;
+            padding: 15px;
+            margin-bottom: 20px;
+            color: #33ff00;
+            font-size: 14px;
+            text-align: center;
+            outline: none;
+            box-shadow: inset 0 0 10px rgba(51, 255, 0, 0.2);
+        }
+        input[type="text"]:focus {
+            box-shadow: inset 0 0 15px rgba(51, 255, 0, 0.5), 0 0 10px rgba(51, 255, 0, 0.5);
+        }
+
+        /* LOADING BAR */
+        .loading-container {
+            width: 300px;
+            max-width: 80%;
+            height: 25px;
+            border: 2px solid #33ff00;
+            padding: 4px;
+            box-shadow: 0 0 10px rgba(51, 255, 0, 0.3);
+        }
+        .loading-fill {
+            height: 100%;
+            width: 0%;
+            background: #33ff00;
+            box-shadow: 0 0 15px rgba(51, 255, 0, 0.8);
+        }
+
+        /* PIXEL ICONS (SVG) */
+        .pixel-icon {
+            cursor: pointer;
+            transition: filter 0.2s;
+        }
+        .pixel-icon:hover {
+            filter: drop-shadow(0 0 15px #33ff00);
+        }
+
+        /* FINAL SCENE STYLES */
+        .bunting { font-size: 16px; margin-bottom: 30px; letter-spacing: 2px; }
+        .character { font-size: 20px; margin-bottom: 40px; }
+        .table {
+            border-top: 2px dashed #33ff00;
+            width: 400px;
+            max-width: 90%;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            padding-top: 30px;
+        }
+        .hidden { display: none !important; }
+
+        /* TERMINAL MODAL FOR THE LETTER */
+        #letter-modal {
+            position: absolute;
+            top: 10%; left: 10%; width: 80%; height: 80%;
+            background: rgba(0, 0, 0, 0.95);
+            border: 2px solid #33ff00;
+            box-shadow: 0 0 30px rgba(51, 255, 0, 0.5);
+            box-sizing: border-box;
+            padding: 30px;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 10;
+        }
+        #letter-modal p { font-size: 14px; line-height: 1.8; text-align: left; }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" loop>
+        <source src="" type="audio/mpeg">
+    </audio>
+
+    <div id="scene-start" class="scene active">
+        <p>> SYSTEM INITIALIZED</p>
+        <button onclick="goToScene('scene-load1')">START</button>
+    </div>
+
+    <div id="scene-load1" class="scene">
+        <p>LOADING SYSTEM FILES...</p>
+        <div class="loading-container"><div class="loading-fill" id="bar1"></div></div>
+    </div>
+
+    <div id="scene-name" class="scene">
+        <p>> HI, YOUR NAME IRISS RIGHT?</p>
+        <div>
+            <button onclick="handleNo()">NO</button>
+            <button onclick="goToScene('scene-load2')">YES</button>
+        </div>
+        <p id="lie-msg" class="small-text hidden">ERROR: DO NOT TRY TO LIE TO ME :)</p>
+    </div>
+
+    <div id="scene-load2" class="scene">
+        <p>VERIFYING IDENTITY...</p>
+        <div class="loading-container"><div class="loading-fill" id="bar2"></div></div>
+    </div>
+
+    <div id="scene-password" class="scene">
+        <p>> ENTER PASSWORD TO CONTINUE</p>
+        <input type="text" id="pwd-input" placeholder="******">
+        <button onclick="checkPassword()">SUBMIT</button>
+        <p id="pwd-error" class="small-text hidden">ACCESS DENIED. HINT: ipan-pro</p>
+    </div>
+
+    <div id="scene-load-final" class="scene">
+        <p>DECRYPTING INVITATION...</p>
+        <div class="loading-container"><div class="loading-fill" id="bar-final"></div></div>
+    </div>
+
+    <div id="scene-complete" class="scene">
+        <h1>DECRYPTION COMPLETE!</h1>
+    </div>
+
+    <div id="scene-blank1" class="scene"></div>
+
+    <div id="scene-email" class="scene">
+        <p>> YOU HAVE 1 UNREAD MESSAGE</p>
+        <svg class="pixel-icon" onclick="goToScene('scene-invite')" width="80" height="60" viewBox="0 0 80 60" style="shape-rendering: crispEdges;">
+            <rect x="2" y="2" width="76" height="56" fill="none" stroke="#33ff00" stroke-width="4"/>
+            <polyline points="2,2 40,30 78,2" fill="none" stroke="#33ff00" stroke-width="4"/>
+            <polyline points="2,58 30,35" fill="none" stroke="#33ff00" stroke-width="4"/>
+            <polyline points="78,58 50,35" fill="none" stroke="#33ff00" stroke-width="4"/>
+        </svg>
+        <p style="font-size: 10px;">[ CLICK TO OPEN ]</p>
+    </div>
+
+    <div id="scene-invite" class="scene">
+        <div style="border: 2px dashed #33ff00; padding: 30px; box-shadow: inset 0 0 10px rgba(51,255,0,0.2);">
+            <p>YOU HAVE<br><br>A PARTY<br><br>COME JOIN US</p>
+            <button onclick="goToScene('scene-blank2')">JOIN</button>
+        </div>
+    </div>
+
+    <div id="scene-blank2" class="scene"></div>
+
+    <div id="scene-party" class="scene">
+        <button onclick="playBirthday()">PLAY MUSIC</button>
+        <p class="bunting">~* HAPPY BIRTHDAY IRISS *~</p>
+        <div class="character">
+            <p style="font-size:12px;">> HAPPY BIRTHDAY!</p>
+            <pre style="margin:0;">( ^_^ )/</pre>
+        </div>
+        
+        
+        
+        <div class="table">
+            <div onclick="openCard()">
+                <svg class="pixel-icon" width="40" height="60" viewBox="0 0 40 60" style="shape-rendering: crispEdges;">
+                    <rect x="2" y="2" width="36" height="56" fill="none" stroke="#33ff00" stroke-width="4"/>
+                    <line x1="10" y1="15" x2="20" y2="15" stroke="#33ff00" stroke-width="4"/>
+                    <line x1="10" y1="30" x2="30" y2="30" stroke="#33ff00" stroke-width="4"/>
+                    <line x1="10" y1="45" x2="25" y2="45" stroke="#33ff00" stroke-width="4"/>
+                </svg>
+                <p style="font-size: 8px; margin-top:5px;">CARD</p>
+            </div>
+            
+            <div onclick="toggleCandle()">
+                <svg class="pixel-icon" width="80" height="80" viewBox="0 0 80 80" style="shape-rendering: crispEdges;">
+                    <rect x="10" y="50" width="60" height="30" fill="none" stroke="#33ff00" stroke-width="4"/>
+                    <rect x="20" y="30" width="40" height="20" fill="none" stroke="#33ff00" stroke-width="4"/>
+                    <line x1="40" y1="30" x2="40" y2="15" stroke="#33ff00" stroke-width="4"/>
+                    <rect id="flame" x="38" y="5" width="4" height="8" fill="#33ff00"/>
+                </svg>
+                <p style="font-size: 8px; margin-top:5px;">CAKE</p>
+            </div>
+        </div>
+
+        <div id="letter-modal">
+            <p>> OPENING FILE: BIRTHDAY_WISHES.TXT...</p>
+            <p>===========================================</p>
+            <p><strong>HAPPY BIRTHDAY My little sister!</strong></p>
+            <p>Thank you for being my friend for 7 years, even though we don't really contact each other that often. I still really appreciate you.</p>
+            <p>And thank you also for wishing me my past birthdays - it honestly means a lot to me.</p>
+            <p>I hope this year bring you happiness, get straight A's in your SPM, and makes your parents proud. Enjoy your special day!</p>
+            <p>===========================================</p>
+            <p>this is your link btw</p>
+            <p><a href="https://ramoflix.net/interstellar/" target="_blank">https://ramoflix.net/interstellar/</a></p>
+            <p>> END OF FILE.</p>
+            <button onclick="closeCard()" style="margin-top:auto;">EXIT</button>
+        </div>
+    </div>
+
+    <script>
+function playBirthday() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const now = ctx.currentTime;
+
+  function playTone(freq, start, duration) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.frequency.value = freq;
+    osc.type = "square"; // retro game beep sound
+
+    gain.gain.setValueAtTime(0.2, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+    osc.start(start);
+    osc.stop(start + duration);
+  }
+
+  // 🎵 Melody "Happy Birthday" simple version
+  const notes = [
+    264, 264, 297, 264, 352, 330,
+    264, 264, 297, 264, 396, 352
+  ];
+
+  notes.forEach((freq, i) => {
+    playTone(freq, now + i * 0.35, 0.3);
+  });
+}
+
+
+        // Helper to switch screens
+        function goToScene(sceneId) {
+            document.querySelectorAll('.scene').forEach(el => el.classList.remove('active'));
+            document.getElementById(sceneId).classList.add('active');
+
+            // Handle specific logic when entering certain scenes
+            if(sceneId === 'scene-load1') runLoading('bar1', 2000, 'scene-name');
+            if(sceneId === 'scene-load2') runLoading('bar2', 2000, 'scene-password');
+            if(sceneId === 'scene-load-final') runLoading('bar-final', 1500, 'scene-complete-logic');
+            if(sceneId === 'scene-blank1') setTimeout(() => goToScene('scene-email'), 2000);
+            if(sceneId === 'scene-blank2') setTimeout(() => goToScene('scene-party-logic'), 2000);
+        }
+
+        // Scene logic specific triggers
+        function handleNo() {
+            document.getElementById('lie-msg').classList.remove('hidden');
+        }
+
+        // Password logic - jumps straight to final load now
+        function checkPassword() {
+            const input = document.getElementById('pwd-input').value;
+            if (input.toLowerCase().trim() === 'ipan-pro') {
+                goToScene('scene-load-final');
+            } else {
+                document.getElementById('pwd-error').classList.remove('hidden');
+            }
+        }
+
+        // Loading Bar Animations
+        function runLoading(barId, duration, nextScene) {
+            let bar = document.getElementById(barId);
+            bar.style.width = '0%';
+            
+            // Allow DOM to update, then animate
+            setTimeout(() => {
+                bar.style.transition = `width ${duration}ms linear`;
+                bar.style.width = '100%';
+            }, 50);
+
+            // Execute next step after loading completes
+            setTimeout(() => {
+                if(nextScene === 'scene-complete-logic') {
+                    goToScene('scene-complete');
+                    setTimeout(() => goToScene('scene-blank1'), 1500);
+                } else {
+                    goToScene(nextScene);
+                }
+            }, duration + 200);
+        }
+
+            
+
+        // Setup the party logic and play audio if exists
+        function goToScene(sceneId) {
+            // Original function wrapper to intercept 'scene-party-logic'
+            if(sceneId === 'scene-party-logic') {
+                document.querySelectorAll('.scene').forEach(el => el.classList.remove('active'));
+                document.getElementById('scene-party').classList.add('active');
+                document.getElementById('bg-music').play().catch(e => console.log("No audio file found."));
+                return;
+            }
+
+            // Normal screen switching
+            document.querySelectorAll('.scene').forEach(el => el.classList.remove('active'));
+            document.getElementById(sceneId).classList.add('active');
+
+            if(sceneId === 'scene-load1') runLoading('bar1', 2000, 'scene-name');
+            if(sceneId === 'scene-load2') runLoading('bar2', 2000, 'scene-password');
+            if(sceneId === 'scene-load-final') runLoading('bar-final', 1500, 'scene-complete-logic');
+            if(sceneId === 'scene-blank1') setTimeout(() => goToScene('scene-email'), 2000);
+            if(sceneId === 'scene-blank2') setTimeout(() => goToScene('scene-party-logic'), 2000);
+        }
+
+        // Final Party Logic Interactions
+        function toggleCandle() {
+            const flame = document.getElementById('flame');
+            flame.classList.toggle('hidden');
+        }
+
+        function openCard() {
+            document.getElementById('letter-modal').style.display = 'flex';
+        }
+
+        function closeCard() {
+            document.getElementById('letter-modal').style.display = 'none';
+        }
+
+    </script>
+
+
+
+</body>
+</html>
+
